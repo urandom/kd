@@ -15,6 +15,7 @@ import (
 	bv1 "k8s.io/api/batch/v1"
 	cv1 "k8s.io/api/core/v1"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/watch"
 	rest "k8s.io/client-go/rest"
 )
 
@@ -401,14 +402,20 @@ func TestClient_DeleteObject(t *testing.T) {
 	tests := []struct {
 		name    string
 		object  k8s.ObjectMetaGetter
+		op      *k8s.ControllerOperator
 		watch   func(w http.ResponseWriter, r *http.Request)
 		timeout time.Duration
 		maxWait time.Duration
 	}{
 		{name: "pod, watch closed early", object: &pods[0], timeout: time.Second, maxWait: 500 * time.Millisecond,
 			watch: func(w http.ResponseWriter, r *http.Request) {}},
-		{name: "deployment, watch closed early", object: &deployment, timeout: time.Second, maxWait: 500 * time.Millisecond,
-			watch: func(w http.ResponseWriter, r *http.Request) {}},
+		{name: "controller, watch closed early", object: &deployment, timeout: time.Second, maxWait: 500 * time.Millisecond,
+			op: &k8s.ControllerOperator{
+				Delete: func(*k8s.Client, k8s.ObjectMetaGetter, meta.DeleteOptions) error { return nil },
+				Watch: func(*k8s.Client, string, meta.ListOptions) (watch.Interface, error) {
+					return watch.NewEmptyWatch(), nil
+				},
+			}},
 		{name: "pod, deleted event", object: &pods[0], timeout: 5 * time.Second, maxWait: 500 * time.Millisecond,
 			watch: func(w http.ResponseWriter, r *http.Request) {
 				w.Write(deleted)
@@ -439,6 +446,10 @@ func TestClient_DeleteObject(t *testing.T) {
 			c, err := k8s.NewForConfig(context.Background(), &rest.Config{Host: ts.URL})
 			if err != nil {
 				t.Fatal(err)
+			}
+
+			if tt.op != nil {
+				c.RegisterControllerOperator(k8s.ControllerType(k8s.ObjectType(tt.object)), *tt.op)
 			}
 
 			errC := make(chan error, 1)

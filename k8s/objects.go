@@ -456,17 +456,8 @@ func (c *Client) DeleteObject(ctx context.Context, object ObjectMetaGetter, time
 		if err != nil {
 			return fmt.Errorf("getting pod watcher: %w", NormalizeError(err))
 		}
-		for {
-			select {
-			case <-time.After(timeout):
-				pw.Stop()
-				return nil
-			case ev := <-pw.ResultChan():
-				if ev.Type == watch.Deleted {
-					return nil
-				}
-			}
-		}
+
+		return waitForDeletion(ctx, pw, timeout)
 	default:
 		typeName := ObjectType(object)
 		c.mu.RLock()
@@ -489,20 +480,33 @@ func (c *Client) DeleteObject(ctx context.Context, object ObjectMetaGetter, time
 			if err != nil {
 				return fmt.Errorf("getting %s watcher: %w", typeName, NormalizeError(err))
 			}
-			for {
-				select {
-				case <-time.After(timeout):
-					w.Stop()
-					return nil
-				case ev := <-w.ResultChan():
-					if ev.Type == watch.Deleted {
-						return nil
-					}
-				}
-			}
+
+			return waitForDeletion(ctx, w, timeout)
 		}
 
 		return nil
+	}
+}
+
+// waitForDeletion blocks until the watcher reports a deletion, the watcher
+// closes, the timeout expires, or the context is done.
+func waitForDeletion(ctx context.Context, w watch.Interface, timeout time.Duration) error {
+	defer w.Stop()
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timer.C:
+			return nil
+		case ev, ok := <-w.ResultChan():
+			if !ok || ev.Type == watch.Deleted {
+				return nil
+			}
+		}
 	}
 }
 
