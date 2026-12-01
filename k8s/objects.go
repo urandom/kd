@@ -539,7 +539,11 @@ func (c *Client) selectFromWatchers(
 			continue
 		}
 		log.Printf("Received event for object type %T", ev.Object)
-		switch o := ev.Object.(type) {
+		var obj interface{} = ev.Object
+		if o, ok := ToObjectMetaGetter(obj); ok {
+			obj = o
+		}
+		switch o := obj.(type) {
 		case *cv1.Pod:
 			modifyPodInTree(&tree, o, ev.Type == watch.Deleted)
 			agg <- PodWatcherEvent{Tree: tree.DeepCopy(), EventType: ev.Type}
@@ -569,6 +573,12 @@ func (c *Client) selectFromWatchers(
 func ObjectType(o interface{}) string {
 	if c, ok := o.(Controller); ok {
 		o = c.Controller()
+	}
+
+	if u, ok := ToObjectMetaGetter(o); ok {
+		if u, ok := u.(*Unstructured); ok {
+			return u.GetKind()
+		}
 	}
 
 	return strings.Split(fmt.Sprintf("%T", o), ".")[1]

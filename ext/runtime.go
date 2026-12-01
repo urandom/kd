@@ -11,6 +11,7 @@ import (
 	"github.com/urandom/kd/k8s"
 	cv1 "k8s.io/api/core/v1"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/watch"
 	"sigs.k8s.io/yaml"
 )
@@ -267,7 +268,20 @@ func (rt *runtime) SetData(ctx context.Context) {
 
 		return vp.Interface()
 	})
-	rt.vm.Set("GenericCtrl", k8s.NewGenericCtrl)
+	// GenericCtrl also accepts the objects returned by the dynamic client
+	rt.vm.Set("GenericCtrl", func(o interface{}, category k8s.Category, selector k8s.Selector, tree k8s.PodTree) (*k8s.Ctrl, error) {
+		obj, ok := k8s.ToObjectMetaGetter(o)
+		if !ok {
+			return nil, fmt.Errorf("invalid controller object type %T", o)
+		}
+
+		return k8s.NewGenericCtrl(obj, category, selector, tree), nil
+	})
+	// gvr identifies a resource for the dynamic client:
+	// kd.Client().Dynamic().Resource(gvr("cert-manager.io", "v1", "certificates"))
+	rt.vm.Set("gvr", func(group, version, resource string) schema.GroupVersionResource {
+		return schema.GroupVersionResource{Group: group, Version: version, Resource: resource}
+	})
 	rt.vm.Set("objectType", k8s.ObjectType)
 }
 
@@ -286,8 +300,10 @@ func (rt *runtime) Display(v interface{}) {
 		rt.options.displayTextFunc(vv)
 	case []byte:
 		rt.options.displayTextFunc(string(vv))
-	case k8s.ObjectMetaGetter:
-		rt.options.displayObjectFunc(vv)
+	default:
+		if obj, ok := k8s.ToObjectMetaGetter(v); ok {
+			rt.options.displayObjectFunc(obj)
+		}
 	}
 }
 
