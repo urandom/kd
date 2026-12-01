@@ -9,6 +9,7 @@ import (
 
 	"github.com/dop251/goja"
 	"github.com/urandom/kd/k8s"
+	cv1 "k8s.io/api/core/v1"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/watch"
 	"sigs.k8s.io/yaml"
@@ -247,6 +248,14 @@ func (rt *runtime) SetData(ctx context.Context) {
 		}
 
 		return v.Elem().Interface()
+	})
+	rt.vm.Set("quantities", func(l cv1.ResourceList) map[string]string {
+		q := make(map[string]string, len(l))
+		for name, quantity := range l {
+			q[string(name)] = quantity.String()
+		}
+
+		return q
 	})
 	rt.vm.Set("ptr", func(o interface{}) interface{} {
 		v := reflect.ValueOf(o)
