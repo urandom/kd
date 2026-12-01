@@ -1,71 +1,22 @@
-package presenter
+package tui
 
 import (
 	"fmt"
 	"io"
 	"strings"
-	"sync"
 	"time"
 
-	"codeberg.org/tslocum/cview"
 	"github.com/urandom/kd/ext"
 	"github.com/urandom/kd/k8s"
-	"github.com/urandom/kd/ui"
 	av1 "k8s.io/api/apps/v1"
 	bv1 "k8s.io/api/batch/v1"
 	cv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/duration"
-	"sigs.k8s.io/yaml"
 )
 
-type Details struct {
-	ui        *ui.UI
-	client    *k8s.Client
-	mu        sync.RWMutex
-	summaries map[string]ext.ObjectSummaryProvider
-}
-
-func NewDetails(ui *ui.UI, client *k8s.Client) *Details {
-	return &Details{
-		ui:        ui,
-		client:    client,
-		summaries: map[string]ext.ObjectSummaryProvider{},
-	}
-}
-
-func (p *Details) RegisterObjectMutateActions(
-	typeName string,
-	summary ext.ObjectSummaryProvider,
-) {
-	p.mu.Lock()
-	p.summaries[typeName] = summary
-	p.mu.Unlock()
-}
-
-func (p *Details) show(object k8s.ObjectMetaGetter) cview.Primitive {
-	if v, ok := object.(k8s.Controller); ok {
-		object = v.Controller()
-	}
-
-	p.ui.App.QueueUpdateDraw(func() {
-		p.ui.PodData.SetText("")
-		p.ui.PodData.SetRegions(true)
-		p.ui.PodData.SetDynamicColors(true)
-		p.ui.PodData.ScrollToBeginning()
-		if data, err := yaml.Marshal(object); err == nil {
-			fmt.Fprint(p.ui.PodData, "[greenyellow::b]Summary\n=======\n\n")
-			p.printObjectSummary(p.ui.PodData, object)
-			fmt.Fprint(p.ui.PodData, "[greenyellow::b]Object\n======\n\n")
-			fmt.Fprint(p.ui.PodData, cview.Escape(string(data)))
-		} else {
-			p.ui.PodData.SetText(err.Error())
-		}
-	})
-
-	return p.ui.PodData
-}
-
-func (p *Details) printObjectSummary(w io.Writer, object k8s.ObjectMetaGetter) {
+// printObjectSummary writes a short, marked up summary of object, using an
+// extension summary provider for types kd doesn't know.
+func printObjectSummary(w io.Writer, object k8s.ObjectMetaGetter, provider func(typeName string) ext.ObjectSummaryProvider) {
 	typeName := k8s.ObjectType(object)
 	fmt.Fprintf(w, "[lightgreen::b]%s: [white::-]%s\n", typeName, object.GetObjectMeta().GetName())
 
@@ -146,10 +97,7 @@ func (p *Details) printObjectSummary(w io.Writer, object k8s.ObjectMetaGetter) {
 		fmt.Fprintf(w, "[skyblue::b]Ports:[white::-] %s\n", portsToString(v.Spec.Ports))
 		fmt.Fprintf(w, "[skyblue::b]Age:[white::-] %s\n", duration.HumanDuration(time.Since(v.ObjectMeta.CreationTimestamp.Time)))
 	default:
-		p.mu.RLock()
-		defer p.mu.RUnlock()
-
-		if provider, ok := p.summaries[typeName]; ok {
+		if provider := provider(typeName); provider != nil {
 			if summary, err := provider(object); err == nil {
 				fmt.Fprint(w, summary)
 			} else {
@@ -158,4 +106,16 @@ func (p *Details) printObjectSummary(w io.Writer, object k8s.ObjectMetaGetter) {
 		}
 	}
 	fmt.Fprintln(w, "")
+}
+
+func portsToString(ports []cv1.ServicePort) string {
+	parts := make([]string, len(ports))
+	for ix := range ports {
+		port := &ports[ix]
+		parts[ix] = fmt.Sprintf("%d/%s", port.Port, port.Protocol)
+		if port.NodePort > 0 {
+			parts[ix] = fmt.Sprintf("%d:%d/%s", port.Port, port.NodePort, port.Protocol)
+		}
+	}
+	return strings.Join(parts, ",")
 }

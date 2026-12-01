@@ -16,8 +16,7 @@ import (
 
 	"github.com/urandom/kd/ext"
 	"github.com/urandom/kd/k8s"
-	"github.com/urandom/kd/ui"
-	"github.com/urandom/kd/ui/presenter"
+	"github.com/urandom/kd/tui"
 	"k8s.io/klog/v2"
 )
 
@@ -65,9 +64,7 @@ func main() {
 	defer cancel()
 	manager := ext.NewManager(ctx, loader)
 
-	p := presenter.NewMain(ui.New(), manager, func() (*k8s.Client, error) { return k8s.New(ctx, *configF) })
-
-	if err := p.Run(); err != nil {
+	if err := tui.Run(manager, func() (*k8s.Client, error) { return k8s.New(ctx, *configF) }); err != nil {
 		fmt.Fprint(os.Stderr, err)
 		os.Exit(1)
 	}

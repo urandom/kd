@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"codeberg.org/tslocum/cview"
+	"github.com/urandom/kd/markup"
 	cv1 "k8s.io/api/core/v1"
 )
 
@@ -140,7 +140,7 @@ func demuxLogs(ctx context.Context, cancel context.CancelFunc, writer chan<- []b
 				buf.Write([]byte("[white]"))
 			}
 
-			buf.Write([]byte(cview.Escape(string(d.line))))
+			buf.Write([]byte(markup.Escape(string(d.line))))
 		}
 		logData = nil
 
