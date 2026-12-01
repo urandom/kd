@@ -50,7 +50,14 @@ func main() {
 		log.Fatal(err)
 	}
 
-	loader, err := ext.NewLoader(strings.Split(*extensionPathF, ",")...)
+	var extensionPaths []string
+	for _, p := range strings.Split(*extensionPathF, ",") {
+		if p != "" {
+			extensionPaths = append(extensionPaths, p)
+		}
+	}
+
+	loader, err := ext.NewLoader(extensionPaths...)
 	if err != nil {
 		log.Fatal(err)
 	}
