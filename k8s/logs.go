@@ -77,7 +77,7 @@ func (c *Client) Logs(ctx context.Context, object ObjectMetaGetter, container st
 	var cancel context.CancelFunc
 	ctx, cancel = context.WithCancel(ctx)
 
-	go demuxLogs(ctx, writer, reader, len(pods) > 1)
+	go demuxLogs(ctx, cancel, writer, reader, len(pods) > 1)
 
 	var wg sync.WaitGroup
 	for i, pod := range pods {
@@ -106,48 +106,69 @@ func (c *Client) Logs(ctx context.Context, object ObjectMetaGetter, container st
 	go func() {
 		wg.Wait()
 		close(reader)
-		cancel()
 	}()
 
 	return writer, nil
 }
 
-func demuxLogs(ctx context.Context, writer chan<- []byte, reader <-chan logData, showPrefixes bool) {
+// demuxLogs merges the lines from reader, sorted by time, into chunks sent to
+// writer. It cancels ctx once reader is closed and everything it sent has been
+// written.
+func demuxLogs(ctx context.Context, cancel context.CancelFunc, writer chan<- []byte, reader <-chan logData, showPrefixes bool) {
 	var logData []logData
 	var buf bytes.Buffer
 	canTrigger := true
-	trig := make(chan struct{})
+	trig := make(chan struct{}, 1)
 
+	defer cancel()
 	defer close(writer)
+
+	flush := func() bool {
+		if len(logData) == 0 {
+			return true
+		}
+		sort.Slice(logData, func(i, j int) bool {
+			return logData[i].time.Before(logData[j].time)
+		})
+		for _, d := range logData {
+			if showPrefixes {
+				buf.Write([]byte("["))
+				buf.Write(d.color)
+				buf.Write([]byte("]"))
+				buf.Write(d.from)
+				buf.Write([]byte(" → "))
+				buf.Write([]byte("[white]"))
+			}
+
+			buf.Write([]byte(cview.Escape(string(d.line))))
+		}
+		logData = nil
+
+		// Send a copy: buf is reused for the next chunk while the receiver
+		// may still be holding this one.
+		select {
+		case writer <- bytes.Clone(buf.Bytes()):
+		case <-ctx.Done():
+			return false
+		}
+		buf.Reset()
+		return true
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-trig:
-			sort.Slice(logData, func(i, j int) bool {
-				return logData[i].time.Before(logData[j].time)
-			})
-			for _, d := range logData {
-				if showPrefixes {
-					buf.Write([]byte("["))
-					buf.Write(d.color)
-					buf.Write([]byte("]"))
-					buf.Write(d.from)
-					buf.Write([]byte(" → "))
-					buf.Write([]byte("[white]"))
-				}
-
-				buf.Write([]byte(cview.Escape(string(d.line))))
+			if !flush() {
+				return
 			}
-			logData = nil
-
-			writer <- buf.Bytes()
-			buf.Reset()
 			canTrigger = true
 		case data, open := <-reader:
 			if !open {
-				reader = nil
-				continue
+				// The streams have ended; send what is left.
+				flush()
+				return
 			}
 			logData = append(logData, data)
 			// Buffer the writes in a timed window to avoid having to print out

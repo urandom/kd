@@ -126,3 +126,54 @@ func timeoutAfter(d time.Duration) context.Context {
 
 	return ctx
 }
+
+func TestClient_Logs_EndedStream(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Content-Type", "text/plain")
+		w.Write([]byte("2006-01-02T15:04:05Z Line 1\n"))
+		w.(http.Flusher).Flush()
+		// Long enough for the first line to be sent on its own.
+		time.Sleep(700 * time.Millisecond)
+		w.Write([]byte("2006-01-02T15:04:06Z Line 2\n"))
+	}))
+	defer ts.Close()
+
+	c, err := k8s.NewForConfig(context.Background(), &rest.Config{Host: ts.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pod := &cv1.Pod{ObjectMeta: meta.ObjectMeta{Name: "pod1"}, Status: cv1.PodStatus{
+		ContainerStatuses: []cv1.ContainerStatus{{Name: "con1"}},
+	}}
+	data, err := c.Logs(context.Background(), pod, "", []string{"red"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got [][]byte
+	timeout := time.After(5 * time.Second)
+	for done := false; !done; {
+		select {
+		case chunk, open := <-data:
+			if !open {
+				done = true
+				break
+			}
+			got = append(got, chunk)
+		case <-timeout:
+			t.Fatal("log channel was not closed after the stream ended")
+		}
+	}
+
+	// Every line arrives, including those still buffered when the stream
+	// ended, and earlier chunks aren't overwritten by later ones.
+	want := []string{"Line 1\n", "Line 2\n"}
+	if len(got) != len(want) {
+		t.Fatalf("got %d chunks %q, want %q", len(got), got, want)
+	}
+	for i := range want {
+		if string(got[i]) != want[i] {
+			t.Errorf("chunk %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
