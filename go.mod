@@ -4,7 +4,7 @@ require (
 	github.com/dop251/goja v0.0.0-20261127213540-516d13cfa287
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/go-test/deep v1.1.2
-	github.com/rivo/tview v0.42.0
+	github.com/rivo/tview v0.42.1-0.20260811193840-c15b79fa47f2
 	golang.org/x/sync v0.25.0
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
