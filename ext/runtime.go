@@ -237,6 +237,17 @@ func (rt *runtime) SetData(ctx context.Context) {
 		}
 		return *s
 	})
+	rt.vm.Set("deref", func(o interface{}) interface{} {
+		v := reflect.ValueOf(o)
+		if v.Kind() != reflect.Ptr {
+			return o
+		}
+		if v.IsNil() {
+			return nil
+		}
+
+		return v.Elem().Interface()
+	})
 	rt.vm.Set("ptr", func(o interface{}) interface{} {
 		v := reflect.ValueOf(o)
 		if v.Kind() == reflect.Ptr {
