@@ -12,6 +12,7 @@ import (
 	cv1 "k8s.io/api/core/v1"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/watch"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	rest "k8s.io/client-go/rest"
 
@@ -23,6 +24,8 @@ import (
 // Client provides functions around the k8s clientset api.
 type Client struct {
 	*kubernetes.Clientset
+
+	dynamic dynamic.Interface
 
 	mu                  sync.RWMutex
 	controllerOperators ControllerOperators
@@ -54,12 +57,24 @@ func NewForConfig(ctx context.Context, config *rest.Config) (*Client, error) {
 		return nil, fmt.Errorf("creating k8s clientset: %w", err)
 	}
 
+	dynamicClient, err := dynamic.NewForConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("creating k8s dynamic client: %w", err)
+	}
+
 	client := &Client{controllerOperators: ControllerOperators{}, config: config}
 	client.Clientset = clientset
+	client.dynamic = dynamicClient
 
 	client.registerDefaults(ctx)
 
 	return client, nil
+}
+
+// Dynamic returns a client for working with arbitrary resources, such as
+// custom resources.
+func (c *Client) Dynamic() dynamic.Interface {
+	return c.dynamic
 }
 
 func (c *Client) Namespaces(ctx context.Context) ([]string, error) {
