@@ -7,13 +7,12 @@ import (
 	"sync"
 	"time"
 
+	"codeberg.org/tslocum/cview"
 	"github.com/urandom/kd/ext"
 	"github.com/urandom/kd/k8s"
 	"github.com/urandom/kd/ui"
-	"gitlab.com/tslocum/cview"
 	av1 "k8s.io/api/apps/v1"
 	bv1 "k8s.io/api/batch/v1"
-	bv1b1 "k8s.io/api/batch/v1beta1"
 	cv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/duration"
 	"sigs.k8s.io/yaml"
@@ -125,7 +124,7 @@ func (p *Details) printObjectSummary(w io.Writer, object k8s.ObjectMetaGetter) {
 			fmt.Fprintf(w, "[skyblue::b]Duration:[white::-] %s\n", duration.HumanDuration(v.Status.CompletionTime.Sub(v.Status.StartTime.Time)))
 		}
 		fmt.Fprintf(w, "[skyblue::b]Age:[white::-] %s\n", duration.HumanDuration(time.Since(v.ObjectMeta.CreationTimestamp.Time)))
-	case *bv1b1.CronJob:
+	case *bv1.CronJob:
 		fmt.Fprintf(w, "[skyblue::b]Schedule:[white::-] %s\n", v.Spec.Schedule)
 		if v.Spec.Suspend != nil {
 			fmt.Fprintf(w, "[skyblue::b]Suspend:[white::-] %v\n", *v.Spec.Suspend)
@@ -152,7 +151,7 @@ func (p *Details) printObjectSummary(w io.Writer, object k8s.ObjectMetaGetter) {
 
 		if provider, ok := p.summaries[typeName]; ok {
 			if summary, err := provider(object); err == nil {
-				fmt.Fprintf(w, summary)
+				fmt.Fprint(w, summary)
 			} else {
 				fmt.Fprintf(w, "[red]Error during summary provision: %v[white]\n", err)
 			}

@@ -68,7 +68,7 @@
     }
 
     Secrets.prototype.list = function(c, ns, opts) {
-        var list = c.CoreV1().Secrets(ns).List(opts)
+        var list = c.CoreV1().Secrets(ns).List(ctx, opts)
         return function(tree) {
             controllers = []
 
@@ -81,15 +81,15 @@
     }
 
     Secrets.prototype.watch = function(c, ns, opts) {
-        return c.CoreV1().Secrets(ns).Watch(opts)
+        return c.CoreV1().Secrets(ns).Watch(ctx, opts)
     }
 
     Secrets.prototype.update = function(c, obj) {
-        c.CoreV1().Secrets(obj.Namespace).Update(obj)
+        c.CoreV1().Secrets(obj.Namespace).Update(ctx, obj, {})
     }
 
     Secrets.prototype.del = function(c, obj, opts) {
-        c.CoreV1().Secrets(obj.Namespace).Delete(obj.Name, opts)
+        c.CoreV1().Secrets(obj.Namespace).Delete(ctx, obj.Name, opts)
     }
 
     Secrets.prototype.summary = function(obj) {

@@ -9,7 +9,6 @@ import (
 
 	av1 "k8s.io/api/apps/v1"
 	bv1 "k8s.io/api/batch/v1"
-	bv1b1 "k8s.io/api/batch/v1beta1"
 	cv1 "k8s.io/api/core/v1"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/watch"
@@ -276,7 +275,7 @@ func (c *Client) registerDefaults(ctx context.Context) {
 
 	c.RegisterControllerOperator(CronJobType, ControllerOperator{
 		Factory: func(o ObjectMetaGetter, tree PodTree) Controller {
-			if o, ok := o.(*bv1b1.CronJob); ok {
+			if o, ok := o.(*bv1.CronJob); ok {
 				return cronJobFactory(o, tree)
 			}
 
@@ -285,7 +284,7 @@ func (c *Client) registerDefaults(ctx context.Context) {
 		List: func(c *Client, ns string, opts meta.ListOptions) (
 			ControllerGenerator, error,
 		) {
-			l, err := c.BatchV1beta1().CronJobs(ns).List(ctx, opts)
+			l, err := c.BatchV1().CronJobs(ns).List(ctx, opts)
 			if err != nil {
 				return nil, fmt.Errorf("getting list for %s: %w", CronJobType, NormalizeError(err))
 			}
@@ -301,15 +300,15 @@ func (c *Client) registerDefaults(ctx context.Context) {
 			}, nil
 		},
 		Watch: func(c *Client, ns string, opts meta.ListOptions) (watch.Interface, error) {
-			w, err := c.BatchV1beta1().CronJobs(ns).Watch(ctx, opts)
+			w, err := c.BatchV1().CronJobs(ns).Watch(ctx, opts)
 			if err != nil {
 				err = fmt.Errorf("getting watcher for %s: %w", CronJobType, NormalizeError(err))
 			}
 			return w, err
 		},
 		Update: func(c *Client, o ObjectMetaGetter) (err error) {
-			if o, ok := o.(*bv1b1.CronJob); ok {
-				_, err = c.BatchV1beta1().CronJobs(o.GetObjectMeta().GetNamespace()).Update(ctx, o, meta.UpdateOptions{})
+			if o, ok := o.(*bv1.CronJob); ok {
+				_, err = c.BatchV1().CronJobs(o.GetObjectMeta().GetNamespace()).Update(ctx, o, meta.UpdateOptions{})
 			}
 			if err != nil {
 				return fmt.Errorf("updating %s %s: %w", CronJobType, o.GetObjectMeta().GetName(), NormalizeError(err))
@@ -379,7 +378,7 @@ func jobFactory(o *bv1.Job, tree PodTree) Controller {
 	return NewGenericCtrl(o, CategoryJob, o.Spec.Selector.MatchLabels, tree)
 }
 
-func cronJobFactory(o *bv1b1.CronJob, tree PodTree) Controller {
+func cronJobFactory(o *bv1.CronJob, tree PodTree) Controller {
 	return NewInheritCtrl(o, CategoryCronJob, tree)
 }
 

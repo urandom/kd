@@ -13,7 +13,6 @@ import (
 	"github.com/urandom/kd/k8s"
 	av1 "k8s.io/api/apps/v1"
 	bv1 "k8s.io/api/batch/v1"
-	bv1b1 "k8s.io/api/batch/v1beta1"
 	cv1 "k8s.io/api/core/v1"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	rest "k8s.io/client-go/rest"
@@ -58,7 +57,7 @@ func TestClient_PodTreeWatcher(t *testing.T) {
 		jobErr              error
 		cronJobWatchEv      *event
 		cronJobWatchErr     error
-		cronJobList         bv1b1.CronJobList
+		cronJobList         bv1.CronJobList
 		cronJobErr          error
 		serviceWatchEv      *event
 		serviceWatchErr     error
@@ -116,7 +115,7 @@ func TestClient_PodTreeWatcher(t *testing.T) {
 						data = tt.jobWatchEv
 					}
 					err = tt.jobWatchErr
-				case "/apis/batch/v1beta1/cronjobs?watch=true":
+				case "/apis/batch/v1/cronjobs?watch=true":
 					time.Sleep(100 * time.Millisecond)
 					if tt.cronJobWatchEv == nil {
 						data = cronJobWatchEv
@@ -197,7 +196,7 @@ func TestClient_PodTree(t *testing.T) {
 		daemonSetErr    error
 		jobList         bv1.JobList
 		jobErr          error
-		cronJobList     bv1b1.CronJobList
+		cronJobList     bv1.CronJobList
 		cronJobErr      error
 		serviceList     cv1.ServiceList
 		serviceErr      error
@@ -205,12 +204,12 @@ func TestClient_PodTree(t *testing.T) {
 		wantErr         bool
 	}{
 		{name: "post list error", podErr: errors.New("pod err"), wantErr: true},
-		{name: "statefulset list error", statefulSetErr: errors.New("pod err"), wantErr: true},
-		{name: "deployment list error", deploymentErr: errors.New("pod err"), wantErr: true},
-		{name: "daemonset list error", daemonSetErr: errors.New("pod err"), wantErr: true},
-		{name: "job list error", jobErr: errors.New("pod err"), wantErr: true},
-		{name: "cronJob list error", cronJobErr: errors.New("pod err"), wantErr: true},
-		{name: "service list error", serviceErr: errors.New("pod err"), wantErr: true},
+		{name: "statefulset list error is ignored", statefulSetErr: errors.New("pod err")},
+		{name: "deployment list error is ignored", deploymentErr: errors.New("pod err")},
+		{name: "daemonset list error is ignored", daemonSetErr: errors.New("pod err")},
+		{name: "job list error is ignored", jobErr: errors.New("pod err")},
+		{name: "cronJob list error is ignored", cronJobErr: errors.New("pod err")},
+		{name: "service list error is ignored", serviceErr: errors.New("pod err")},
 		{name: "stateful set", podList: cv1.PodList{Items: pods},
 			statefulSetList: av1.StatefulSetList{Items: []av1.StatefulSet{statefulset}},
 			want: k8s.Controllers{k8s.NewCtrlWithPods(
@@ -241,7 +240,7 @@ func TestClient_PodTree(t *testing.T) {
 		},
 		{name: "job + cronjob", podList: cv1.PodList{Items: pods},
 			jobList:     bv1.JobList{Items: []bv1.Job{job}},
-			cronJobList: bv1b1.CronJobList{Items: []bv1b1.CronJob{cronjob}},
+			cronJobList: bv1.CronJobList{Items: []bv1.CronJob{cronjob}},
 			want: k8s.Controllers{
 				k8s.NewCtrlWithPods(
 					&job, k8s.CategoryJob,
@@ -319,7 +318,7 @@ func treeHandler(t *testing.T,
 	daemonSetErr error,
 	jobList bv1.JobList,
 	jobErr error,
-	cronJobList bv1b1.CronJobList,
+	cronJobList bv1.CronJobList,
 	cronJobErr error,
 	serviceList cv1.ServiceList,
 	serviceErr error,
@@ -345,7 +344,7 @@ func treeHandler(t *testing.T,
 		case "/apis/batch/v1/jobs":
 			data = jobList
 			err = jobErr
-		case "/apis/batch/v1beta1/cronjobs":
+		case "/apis/batch/v1/cronjobs":
 			data = cronJobList
 			err = cronJobErr
 		case "/api/v1/services":
@@ -389,9 +388,70 @@ var (
 		ObjectMeta: meta.ObjectMeta{Name: "p", OwnerReferences: []meta.OwnerReference{{UID: "cronjob"}}, UID: "job"}, Spec: bv1.JobSpec{
 			Selector: &meta.LabelSelector{MatchLabels: map[string]string{"app": "p"}},
 		}}
-	cronjob = bv1b1.CronJob{ObjectMeta: meta.ObjectMeta{Name: "p", UID: "cronjob"}}
+	cronjob = bv1.CronJob{ObjectMeta: meta.ObjectMeta{Name: "p", UID: "cronjob"}}
 	service = cv1.Service{
 		ObjectMeta: meta.ObjectMeta{Name: "p", UID: "svc"}, Spec: cv1.ServiceSpec{
 			Selector: map[string]string{"app": "k"},
 		}}
 )
+
+func TestClient_DeleteObject(t *testing.T) {
+	deleted, _ := json.Marshal(event{Object: &pods[0], Type: "DELETED"})
+
+	tests := []struct {
+		name    string
+		object  k8s.ObjectMetaGetter
+		watch   func(w http.ResponseWriter, r *http.Request)
+		timeout time.Duration
+		maxWait time.Duration
+	}{
+		{name: "pod, watch closed early", object: &pods[0], timeout: time.Second, maxWait: 500 * time.Millisecond,
+			watch: func(w http.ResponseWriter, r *http.Request) {}},
+		{name: "deployment, watch closed early", object: &deployment, timeout: time.Second, maxWait: 500 * time.Millisecond,
+			watch: func(w http.ResponseWriter, r *http.Request) {}},
+		{name: "pod, deleted event", object: &pods[0], timeout: 5 * time.Second, maxWait: 500 * time.Millisecond,
+			watch: func(w http.ResponseWriter, r *http.Request) {
+				w.Write(deleted)
+				w.(http.Flusher).Flush()
+				<-r.Context().Done()
+			}},
+		{name: "pod, no events until timeout", object: &pods[0], timeout: 200 * time.Millisecond, maxWait: time.Second,
+			watch: func(w http.ResponseWriter, r *http.Request) {
+				w.(http.Flusher).Flush()
+				<-r.Context().Done()
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Add("Content-Type", "application/json")
+				switch {
+				case r.Method == http.MethodDelete:
+					w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Success"}`))
+				case r.URL.Query().Get("watch") == "true":
+					tt.watch(w, r)
+				default:
+					w.Write([]byte(`{"items":[]}`))
+				}
+			}))
+			defer ts.Close()
+
+			c, err := k8s.NewForConfig(context.Background(), &rest.Config{Host: ts.URL})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			errC := make(chan error, 1)
+			go func() { errC <- c.DeleteObject(context.Background(), tt.object, tt.timeout) }()
+
+			select {
+			case err := <-errC:
+				if err != nil {
+					t.Errorf("Client.DeleteObject() error = %v", err)
+				}
+			case <-time.After(tt.maxWait):
+				t.Fatalf("Client.DeleteObject() did not return within %v", tt.maxWait)
+			}
+		})
+	}
+}

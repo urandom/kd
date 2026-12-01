@@ -1,8 +1,8 @@
 package ui
 
 import (
+	"codeberg.org/tslocum/cview"
 	"github.com/urandom/kd/ui/event"
-	"gitlab.com/tslocum/cview"
 )
 
 type UI struct {

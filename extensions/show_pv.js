@@ -38,11 +38,11 @@
     }
 
     PV.prototype.update = function(c, obj) {
-        c.CoreV1().PersistentVolumes().Update(obj)
+        c.CoreV1().PersistentVolumes().Update(ctx, obj, {})
     }
 
     PV.prototype.del = function(c, obj, opts) {
-        c.CoreV1().PersistentVolumes().Delete(obj.Name, opts)
+        c.CoreV1().PersistentVolumes().Delete(ctx, obj.Name, opts)
     }
 
     PV.prototype.summary = function(obj) {

@@ -46,7 +46,7 @@
     }
 
     PVC.prototype.list = function(c, ns, opts) {
-        var list = c.CoreV1().PersistentVolumeClaims(ns).List(opts)
+        var list = c.CoreV1().PersistentVolumeClaims(ns).List(ctx, opts)
         return function(tree) {
             controllers = []
 
@@ -59,15 +59,15 @@
     }
 
     PVC.prototype.watch = function(c, ns, opts) {
-        return c.CoreV1().PersistentVolumeClaims(ns).Watch(opts)
+        return c.CoreV1().PersistentVolumeClaims(ns).Watch(ctx, opts)
     }
 
     PVC.prototype.update = function(c, obj) {
-        c.CoreV1().PersistentVolumeClaims(obj.Namespace).Update(obj)
+        c.CoreV1().PersistentVolumeClaims(obj.Namespace).Update(ctx, obj, {})
     }
 
     PVC.prototype.del = function(c, obj, opts) {
-        c.CoreV1().PersistentVolumeClaims(obj.Namespace).Delete(obj.Name, opts)
+        c.CoreV1().PersistentVolumeClaims(obj.Namespace).Delete(ctx, obj.Name, opts)
     }
 
     PVC.prototype.summary = function(obj) {

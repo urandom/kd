@@ -1,6 +1,7 @@
 package k8s_test
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -26,7 +27,7 @@ func TestClient_RestClient(t *testing.T) {
 		{name: "request error", err: errors.New("err"), wantErr: true},
 		{name: "not json", data: []byte("{non-json>data"), wantErr: true},
 		{name: "custom object", uri: "/apis/custom.surg.org/v1/custom/obj1", data: []byte(customObjData), want: &k8s.GenericObj{
-			TypeMeta: meta.TypeMeta{"CustomObject", "custom.sugr.org/v1"},
+			TypeMeta: meta.TypeMeta{Kind: "CustomObject", APIVersion: "custom.sugr.org/v1"},
 			ObjectMeta: meta.ObjectMeta{
 				Generation:      1,
 				Name:            "obj1",
@@ -57,7 +58,7 @@ func TestClient_RestClient(t *testing.T) {
 			}))
 			defer ts.Close()
 
-			c, err := k8s.NewForConfig(&rest.Config{Host: ts.URL})
+			c, err := k8s.NewForConfig(context.Background(), &rest.Config{Host: ts.URL})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -65,7 +66,7 @@ func TestClient_RestClient(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := c.ResultToObject(rc.Get().Timeout(tt.timeout).Do())
+			got, err := c.ResultToObject(rc.Get().Timeout(tt.timeout).Do(context.Background()))
 			t.Log(err)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Client.RestClient() error = %v, wantErr %v", err, tt.wantErr)
@@ -107,7 +108,7 @@ func TestClient_RestClient_List(t *testing.T) {
 			}))
 			defer ts.Close()
 
-			c, err := k8s.NewForConfig(&rest.Config{Host: ts.URL})
+			c, err := k8s.NewForConfig(context.Background(), &rest.Config{Host: ts.URL})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -115,7 +116,7 @@ func TestClient_RestClient_List(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := c.ResultToObjectList(rc.Get().Timeout(tt.timeout).Do())
+			got, err := c.ResultToObjectList(rc.Get().Timeout(tt.timeout).Do(context.Background()))
 			t.Log(err)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Client.RestClient() error = %v, wantErr %v", err, tt.wantErr)

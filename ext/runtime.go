@@ -1,6 +1,7 @@
 package ext
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"reflect"
@@ -224,7 +225,8 @@ func (rt *runtime) PickFrom(title string, choices []string) string {
 	return <-rt.options.pickFromFunc(title, choices)
 }
 
-func (rt *runtime) SetData() {
+func (rt *runtime) SetData(ctx context.Context) {
+	rt.vm.Set("ctx", ctx)
 	rt.vm.Set("kd", rt)
 	rt.vm.Set("log", log.Println)
 	rt.vm.Set("logf", log.Printf)
@@ -237,6 +239,9 @@ func (rt *runtime) SetData() {
 	})
 	rt.vm.Set("ptr", func(o interface{}) interface{} {
 		v := reflect.ValueOf(o)
+		if v.Kind() == reflect.Ptr {
+			return o
+		}
 		vp := reflect.New(v.Type())
 		vp.Elem().Set(v)
 

@@ -1,8 +1,8 @@
 package ui
 
 import (
-	"github.com/gdamore/tcell/v2"
-	"gitlab.com/tslocum/cview"
+	"codeberg.org/tslocum/cview"
+	"github.com/gdamore/tcell/v3"
 )
 
 const (

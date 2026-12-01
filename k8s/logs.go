@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"gitlab.com/tslocum/cview"
+	"codeberg.org/tslocum/cview"
 	cv1 "k8s.io/api/core/v1"
 )
 
