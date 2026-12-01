@@ -329,6 +329,10 @@ func (p *Pods) setDetailsView(object tview.Primitive) {
 
 func (p *Pods) initKeybindings() {
 	p.ui.InputEvents.Add("pods", func(event *tcell.EventKey) *tcell.EventKey {
+		// Dialogs handle their own keys, including Tab between fields.
+		if name, _ := p.ui.Pages.GetFrontPage(); name == ui.PageModal {
+			return event
+		}
 		switch p.ui.App.GetFocus().(type) {
 		case *tview.Button, *tview.InputField:
 			return event
