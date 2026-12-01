@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"codeberg.org/tslocum/cview"
+	"github.com/rivo/tview"
 	"github.com/urandom/kd/ext"
 	"github.com/urandom/kd/k8s"
 	"github.com/urandom/kd/ui"
@@ -42,7 +42,7 @@ func (p *Details) RegisterObjectMutateActions(
 	p.mu.Unlock()
 }
 
-func (p *Details) show(object k8s.ObjectMetaGetter) cview.Primitive {
+func (p *Details) show(object k8s.ObjectMetaGetter) tview.Primitive {
 	if v, ok := object.(k8s.Controller); ok {
 		object = v.Controller()
 	}
@@ -56,7 +56,7 @@ func (p *Details) show(object k8s.ObjectMetaGetter) cview.Primitive {
 			fmt.Fprint(p.ui.PodData, "[greenyellow::b]Summary\n=======\n\n")
 			p.printObjectSummary(p.ui.PodData, object)
 			fmt.Fprint(p.ui.PodData, "[greenyellow::b]Object\n======\n\n")
-			fmt.Fprint(p.ui.PodData, cview.Escape(string(data)))
+			fmt.Fprint(p.ui.PodData, tview.Escape(string(data)))
 		} else {
 			p.ui.PodData.SetText(err.Error())
 		}

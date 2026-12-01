@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"codeberg.org/tslocum/cview"
-	"github.com/gdamore/tcell/v3"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/urandom/kd/ext"
 	"github.com/urandom/kd/k8s"
 	"github.com/urandom/kd/ui"
@@ -69,6 +69,13 @@ func NewPods(ui *ui.UI, client *k8s.Client, extManager ext.Manager) *Pods {
 	}
 	p.state.namespace = "___"
 
+	ui.PodsTree.SetChangedFunc(func(node *tview.TreeNode) {
+		if obj, ok := node.GetReference().(k8s.ObjectMetaGetter); ok {
+			p.onFocused(p.ui.PodsTree)
+			p.showObject(obj)
+		}
+	})
+
 	if err := extManager.Start(
 		ext.Client(p.client),
 		ext.PickFrom(p.picker.PickFrom),
@@ -100,17 +107,12 @@ func (p *Pods) populateNamespaces() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if namespaces, err := p.client.Namespaces(ctx); err == nil {
-		opts := make([]*cview.DropDownOption, len(namespaces))
 		if namespaces[0] == "" {
 			namespaces[0] = AllNamespaces
 		}
-		for i, ns := range namespaces {
-			opts[i] = cview.NewDropDownOption(ns)
-		}
 		p.ui.App.QueueUpdateDraw(func() {
-			p.ui.NamespaceDropDown.SetOptions(func(idx int, opt *cview.DropDownOption) {
-				text := opt.GetText()
-				if text == p.state.namespace {
+			p.ui.NamespaceDropDown.SetOptions(namespaces, func(text string, idx int) {
+				if idx < 0 || text == p.state.namespace {
 					return
 				}
 				p.ui.App.SetFocus(p.ui.PodsTree)
@@ -121,7 +123,7 @@ func (p *Pods) populateNamespaces() error {
 					}
 					p.DisplayError(p.populatePods(text))
 				}()
-			}, opts...)
+			})
 			found := false
 			for i := range namespaces {
 				if namespaces[i] == p.state.namespace {
@@ -192,10 +194,10 @@ func (p *Pods) populatePods(ns string) error {
 					p.state.namespace = ns
 
 					root := p.ui.PodsTree.GetRoot()
-					clsNodes := make([]*cview.TreeNode, 0, len(controllers))
+					clsNodes := make([]*tview.TreeNode, 0, len(controllers))
 					for i, c := range controllers {
 						names := map[string]struct{}{}
-						var clsNode *cview.TreeNode
+						var clsNode *tview.TreeNode
 						for _, node := range root.GetChildren() {
 							if c[0].Category() == node.GetReference() {
 								if len(c) == 0 {
@@ -210,7 +212,7 @@ func (p *Pods) populatePods(ns string) error {
 
 						if clsNode == nil && len(c) > 0 {
 							// class not found, but category not empty
-							clsNode = cview.NewTreeNode(controllers[i][0].Category().Plural())
+							clsNode = tview.NewTreeNode(controllers[i][0].Category().Plural())
 							clsNode.SetSelectable(true)
 							clsNode.SetColor(tcell.ColorCoral)
 							clsNode.SetReference(controllers[i][0].Category())
@@ -223,28 +225,24 @@ func (p *Pods) populatePods(ns string) error {
 							continue
 						}
 
-						conNodes := make([]*cview.TreeNode, 0, len(c))
+						conNodes := make([]*tview.TreeNode, 0, len(c))
 						for _, controller := range c {
 							controller := controller
 							conName := controller.GetObjectMeta().GetName()
 							uid := controller.GetObjectMeta().GetUID()
-							var conNode *cview.TreeNode
+							var conNode *tview.TreeNode
 							for _, node := range clsNode.GetChildren() {
 								ref := node.GetReference().(k8s.Controller)
 								if uid == ref.GetObjectMeta().GetUID() {
-									podNodes := make([]*cview.TreeNode, 0, len(controller.Pods()))
+									podNodes := make([]*tview.TreeNode, 0, len(controller.Pods()))
 									for _, pod := range controller.Pods() {
 										pod := pod
-										var podNode *cview.TreeNode
+										var podNode *tview.TreeNode
 										for _, pNode := range node.GetChildren() {
 											podRef := pNode.GetReference().(*cv1.Pod)
 											if podRef.GetUID() == pod.GetUID() {
 												podNode = pNode
 												podNode.SetReference(pod)
-												podNode.SetFocusedFunc(func() {
-													p.onFocused(p.ui.PodsTree)
-													p.showObject(pod)
-												})
 												break
 											}
 										}
@@ -255,13 +253,9 @@ func (p *Pods) populatePods(ns string) error {
 												name = pod.GetNamespace() + "/" + name
 											}
 											names[name] = struct{}{}
-											podNode = cview.NewTreeNode(name)
+											podNode = tview.NewTreeNode(name)
 											podNode.SetReference(pod)
 											podNode.SetSelectable(true)
-											podNode.SetFocusedFunc(func() {
-												p.onFocused(p.ui.PodsTree)
-												p.showObject(pod)
-											})
 										}
 
 										podNodes = append(podNodes, podNode)
@@ -269,10 +263,6 @@ func (p *Pods) populatePods(ns string) error {
 
 									conNode = node
 									conNode.SetReference(controller)
-									conNode.SetFocusedFunc(func() {
-										p.onFocused(p.ui.PodsTree)
-										p.showObject(controller)
-									})
 									conNode.SetChildren(podNodes)
 									break
 								}
@@ -286,22 +276,14 @@ func (p *Pods) populatePods(ns string) error {
 								}
 								names[conName] = struct{}{}
 
-								conNode = cview.NewTreeNode(conName)
+								conNode = tview.NewTreeNode(conName)
 								conNode.SetReference(controller)
 								conNode.SetSelectable(true)
-								conNode.SetFocusedFunc(func() {
-									p.onFocused(p.ui.PodsTree)
-									p.showObject(controller)
-								})
 								for _, pod := range controller.Pods() {
 									pod := pod
-									podNode := cview.NewTreeNode(pod.GetObjectMeta().GetName())
+									podNode := tview.NewTreeNode(pod.GetObjectMeta().GetName())
 									podNode.SetReference(pod)
 									podNode.SetSelectable(true)
-									podNode.SetFocusedFunc(func() {
-										p.onFocused(p.ui.PodsTree)
-										p.showObject(pod)
-									})
 									conNode.AddChild(podNode)
 								}
 							}
@@ -326,7 +308,7 @@ func (p *Pods) populatePods(ns string) error {
 	return nil
 }
 
-func (p *Pods) setDetailsView(object cview.Primitive) {
+func (p *Pods) setDetailsView(object tview.Primitive) {
 	p.ui.App.QueueUpdateDraw(func() {
 		p.ui.PodsDetails.RemoveItem(p.ui.PodData)
 		p.ui.PodsDetails.RemoveItem(p.ui.PodEvents)
@@ -348,12 +330,12 @@ func (p *Pods) setDetailsView(object cview.Primitive) {
 func (p *Pods) initKeybindings() {
 	p.ui.InputEvents.Add("pods", func(event *tcell.EventKey) *tcell.EventKey {
 		switch p.ui.App.GetFocus().(type) {
-		case *cview.Button, *cview.InputField:
+		case *tview.Button, *tview.InputField:
 			return event
 		}
 		switch event.Key() {
 		case tcell.KeyTab, tcell.KeyBacktab:
-			var toFocus cview.Primitive
+			var toFocus tview.Primitive
 			switch p.ui.App.GetFocus() {
 			case p.ui.PodsTree:
 				switch p.state.details {
@@ -372,7 +354,7 @@ func (p *Pods) initKeybindings() {
 			return nil
 		case tcell.KeyCtrlN:
 			p.ui.App.SetFocus(p.ui.NamespaceDropDown)
-			p.ui.App.QueueEvent(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone))
+			p.ui.App.QueueEvent(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone))
 			return nil
 		case tcell.KeyCtrlF:
 			if p.state.activeComponent == podsDetails {
@@ -390,7 +372,7 @@ func (p *Pods) initKeybindings() {
 	})
 }
 
-func (p *Pods) onFocused(primitive cview.Primitive) {
+func (p *Pods) onFocused(primitive tview.Primitive) {
 	p.state.activeComponent = primitiveToComponent(primitive)
 
 	p.ui.App.QueueUpdate(func() {
@@ -405,7 +387,7 @@ func (p *Pods) resetButtons() {
 
 func (p *Pods) setupButtons() {
 	if p.state.object != nil {
-		p.ui.ActionBar.AddAction(1, "Details", tcell.NewEventKey(tcell.KeyF1, "", 0), func() bool {
+		p.ui.ActionBar.AddAction(1, "Details", tcell.NewEventKey(tcell.KeyF1, 0, 0), func() bool {
 			if p.state.object != nil {
 				go func() {
 					p.state.details = detailsObject
@@ -415,7 +397,7 @@ func (p *Pods) setupButtons() {
 			}
 			return false
 		})
-		p.ui.ActionBar.AddAction(2, "Events", tcell.NewEventKey(tcell.KeyF2, "", 0), func() bool {
+		p.ui.ActionBar.AddAction(2, "Events", tcell.NewEventKey(tcell.KeyF2, 0, 0), func() bool {
 			if p.state.object != nil {
 				go func() {
 					p.state.details = detailsEvents
@@ -426,7 +408,7 @@ func (p *Pods) setupButtons() {
 			return false
 		})
 		if c, ok := p.state.object.(k8s.Controller); !ok || len(c.Pods()) > 0 {
-			p.ui.ActionBar.AddAction(3, "Logs", tcell.NewEventKey(tcell.KeyF3, "", 0), func() bool {
+			p.ui.ActionBar.AddAction(3, "Logs", tcell.NewEventKey(tcell.KeyF3, 0, 0), func() bool {
 				if c, ok := p.state.object.(k8s.Controller); p.state.object != nil && (!ok || len(c.Pods()) > 0) {
 					go func() {
 						p.state.details = detailsLog
@@ -439,7 +421,7 @@ func (p *Pods) setupButtons() {
 		}
 		switch p.state.details {
 		case detailsObject:
-			p.ui.ActionBar.AddAction(4, "Edit", tcell.NewEventKey(tcell.KeyF4, "", 0), func() bool {
+			p.ui.ActionBar.AddAction(4, "Edit", tcell.NewEventKey(tcell.KeyF4, 0, 0), func() bool {
 				if p.state.object != nil {
 					switch p.state.details {
 					case detailsObject:
@@ -454,7 +436,7 @@ func (p *Pods) setupButtons() {
 			})
 		case detailsEvents:
 		case detailsLog, detailsText:
-			p.ui.ActionBar.AddAction(4, "View", tcell.NewEventKey(tcell.KeyF4, "", 0), func() bool {
+			p.ui.ActionBar.AddAction(4, "View", tcell.NewEventKey(tcell.KeyF4, 0, 0), func() bool {
 				if p.state.object != nil {
 					switch p.state.details {
 					case detailsLog, detailsText:
@@ -469,13 +451,13 @@ func (p *Pods) setupButtons() {
 		}
 	}
 	if p.state.activeComponent == podsTree || p.state.object != nil {
-		p.ui.ActionBar.AddAction(5, "Refresh", tcell.NewEventKey(tcell.KeyF5, "", 0), func() bool {
+		p.ui.ActionBar.AddAction(5, "Refresh", tcell.NewEventKey(tcell.KeyF5, 0, 0), func() bool {
 			p.refreshFocused()
 			return true
 		})
 	}
 	if _, ok := p.state.object.(k8s.Controller); p.state.object != nil && !ok {
-		p.ui.ActionBar.AddAction(6, "Delete", tcell.NewEventKey(tcell.KeyF6, "", 0), func() bool {
+		p.ui.ActionBar.AddAction(6, "Delete", tcell.NewEventKey(tcell.KeyF6, 0, 0), func() bool {
 			if _, ok := p.state.object.(k8s.Controller); !ok && p.state.object != nil {
 				go func() {
 					p.DisplayError(p.editor.delete(p.state.object))
@@ -486,7 +468,7 @@ func (p *Pods) setupButtons() {
 		})
 	}
 	if c, ok := p.state.object.(k8s.Controller); ok && c.Category() == k8s.CategoryDeployment {
-		p.ui.ActionBar.AddAction(7, "Scale", tcell.NewEventKey(tcell.KeyF7, "", 0), func() bool {
+		p.ui.ActionBar.AddAction(7, "Scale", tcell.NewEventKey(tcell.KeyF7, 0, 0), func() bool {
 			if c, ok := p.state.object.(k8s.Controller); ok && c.Category() == k8s.CategoryDeployment {
 				go func() {
 					p.DisplayError(p.editor.scaleDeployment(c))
@@ -516,7 +498,7 @@ func (p *Pods) setupButtons() {
 		}
 		if len(p.selectedActionsData) > 0 {
 			p.selectedActionsData.SortByLabel()
-			p.ui.ActionBar.AddAction(9, "More", tcell.NewEventKey(tcell.KeyF9, "", 0), func() bool {
+			p.ui.ActionBar.AddAction(9, "More", tcell.NewEventKey(tcell.KeyF9, 0, 0), func() bool {
 				if p.state.object != nil && len(p.selectedActionsData) > 0 {
 					go func() {
 						choice := <-p.picker.PickFrom("More", p.selectedActionsData.Labels())
@@ -531,7 +513,7 @@ func (p *Pods) setupButtons() {
 			})
 		}
 	}
-	p.ui.ActionBar.AddAction(10, "Quit", tcell.NewEventKey(tcell.KeyF10, "", 0), func() bool {
+	p.ui.ActionBar.AddAction(10, "Quit", tcell.NewEventKey(tcell.KeyF10, 0, 0), func() bool {
 		p.ui.App.Stop()
 		return true
 	})
@@ -546,7 +528,7 @@ func (p *Pods) refreshFocused() {
 	case podsDetails:
 		switch p.state.details {
 		case detailsEvents:
-			p.ui.App.QueueEvent(tcell.NewEventKey(tcell.KeyF2, "", tcell.ModNone))
+			p.ui.App.QueueEvent(tcell.NewEventKey(tcell.KeyF2, 0, tcell.ModNone))
 		}
 	}
 }
@@ -596,11 +578,11 @@ func (p *Pods) showObject(obj k8s.ObjectMetaGetter) {
 	}
 }
 
-func primitiveToComponent(p cview.Primitive) podsComponent {
+func primitiveToComponent(p tview.Primitive) podsComponent {
 	switch p.(type) {
-	case *cview.TreeView:
+	case *tview.TreeView:
 		return podsTree
-	case *cview.TextView, *cview.Table:
+	case *tview.TextView, *tview.Table:
 		return podsDetails
 	default:
 		return podsTree

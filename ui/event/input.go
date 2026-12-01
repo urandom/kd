@@ -1,7 +1,7 @@
 package event
 
 import (
-	"github.com/gdamore/tcell/v3"
+	"github.com/gdamore/tcell/v2"
 )
 
 type callbackFn func(event *tcell.EventKey) *tcell.EventKey

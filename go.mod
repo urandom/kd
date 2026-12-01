@@ -1,10 +1,10 @@
 module github.com/urandom/kd
 
 require (
-	codeberg.org/tslocum/cview v1.6.5
 	github.com/dop251/goja v0.0.0-20261127213540-516d13cfa287
-	github.com/gdamore/tcell/v3 v3.6.0
+	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/go-test/deep v1.1.2
+	github.com/rivo/tview v0.42.0
 	golang.org/x/sync v0.25.0
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
@@ -14,9 +14,6 @@ require (
 )
 
 require (
-	codeberg.org/tslocum/cbind v0.1.9 // indirect
-	github.com/clipperhouse/displaywidth v0.11.0 // indirect
-	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/emicklei/go-restful/v3 v3.13.0 // indirect
@@ -43,7 +40,6 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
-	github.com/mattn/go-runewidth v0.0.31 // indirect
 	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
