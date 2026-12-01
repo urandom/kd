@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gdamore/tcell/v2"
+	"codeberg.org/tslocum/cview"
+	"github.com/gdamore/tcell/v3"
 	"github.com/urandom/kd/k8s"
 	"github.com/urandom/kd/ui"
-	"gitlab.com/tslocum/cview"
 	"k8s.io/apimachinery/pkg/util/duration"
 )
 

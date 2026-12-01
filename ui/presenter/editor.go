@@ -15,9 +15,9 @@ import (
 	"time"
 	"unicode"
 
+	"codeberg.org/tslocum/cview"
 	"github.com/urandom/kd/k8s"
 	"github.com/urandom/kd/ui"
-	"gitlab.com/tslocum/cview"
 	av1 "k8s.io/api/apps/v1"
 	kerrs "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/yaml"
@@ -234,7 +234,7 @@ func externalEditor(text []byte, readBack bool) ([]byte, error) {
 		f.Seek(0, 0)
 		b, err := ioutil.ReadAll(f)
 		if err != nil {
-			return nil, fmt.Errorf("reading back data from temporary file: %w", editor, err)
+			return nil, fmt.Errorf("reading back data from temporary file: %w", err)
 		}
 
 		return b, nil

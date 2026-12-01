@@ -6,6 +6,7 @@ import (
 
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/kubernetes/scheme"
 	rest "k8s.io/client-go/rest"
 )
 
@@ -17,6 +18,9 @@ func (c *Client) RestClient(uri string) (*rest.RESTClient, error) {
 	}
 	conf.APIPath = uri
 	conf.GroupVersion = &schema.GroupVersion{}
+	if conf.NegotiatedSerializer == nil {
+		conf.NegotiatedSerializer = scheme.Codecs.WithoutConversion()
+	}
 
 	return rest.RESTClientFor(&conf)
 }

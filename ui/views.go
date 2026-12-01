@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gdamore/tcell/v2"
+	"codeberg.org/tslocum/cview"
+	"github.com/gdamore/tcell/v3"
 	"github.com/urandom/kd/ui/event"
-	"gitlab.com/tslocum/cview"
 )
 
 type item struct {

@@ -5,13 +5,15 @@
     Ingress.prototype.controllerFactory = function(obj, podTree) {
         var selector = {}
         var svcNames = []
-        if (obj.Spec.Backend) {
-            svcNames.push(obj.Spec.Backend.ServiceName)
+        if (obj.Spec.DefaultBackend && obj.Spec.DefaultBackend.Service) {
+            svcNames.push(obj.Spec.DefaultBackend.Service.Name)
         }
         obj.Spec.Rules.forEach(function(rule) {
             if (rule.HTTP) {
                 rule.HTTP.Paths.forEach(function(path) {
-                    svcNames.push(path.Backend.ServiceName)
+                    if (path.Backend.Service) {
+                        svcNames.push(path.Backend.Service.Name)
+                    }
                 })
             }
         })
@@ -27,7 +29,7 @@
     }
 
     Ingress.prototype.list = function(c, ns, opts) {
-        var list = c.ExtensionsV1beta1().Ingresses(ns).List(opts)
+        var list = c.NetworkingV1().Ingresses(ns).List(ctx, opts)
         return function(tree) {
             controllers = []
 
@@ -40,15 +42,15 @@
     }
 
     Ingress.prototype.watch = function(c, ns, opts) {
-        return c.ExtensionsV1beta1().Ingresses(ns).Watch(opts)
+        return c.NetworkingV1().Ingresses(ns).Watch(ctx, opts)
     }
 
     Ingress.prototype.update = function(c, obj) {
-        c.ExtensionsV1beta1().Ingresses(obj.Namespace).Update(obj)
+        c.NetworkingV1().Ingresses(obj.Namespace).Update(ctx, obj, {})
     }
 
     Ingress.prototype.del = function(c, obj, opts) {
-        c.ExtensionsV1beta1().Ingresses(obj.Namespace).Delete(obj.Name, opts)
+        c.NetworkingV1().Ingresses(obj.Namespace).Delete(ctx, obj.Name, opts)
     }
 
     Ingress.prototype.summary = function(obj) {
@@ -62,10 +64,13 @@
             if (rule.HTTP) {
                 rule.HTTP.Paths.forEach(function(path) {
                     paths.push(path.Path)
-                    if (path.Backend.ServicePort.StrVal != "") {
-                        ports.push(path.Backend.ServicePort.StrVal)
-                    } else if (path.Backend.ServicePort.IntVal > 0) {
-                        ports.push(path.Backend.ServicePort.IntVal)
+                    if (path.Backend.Service) {
+                        var port = path.Backend.Service.Port
+                        if (port.Name != "") {
+                            ports.push(port.Name)
+                        } else if (port.Number > 0) {
+                            ports.push(port.Number)
+                        }
                     }
                 })
             }

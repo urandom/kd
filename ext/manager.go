@@ -1,6 +1,7 @@
 package ext
 
 import (
+	"context"
 	"fmt"
 	"log"
 
@@ -8,11 +9,12 @@ import (
 )
 
 type Manager struct {
+	ctx    context.Context
 	loader Loader
 }
 
-func NewManager(loader Loader) Manager {
-	return Manager{loader: loader}
+func NewManager(ctx context.Context, loader Loader) Manager {
+	return Manager{ctx: ctx, loader: loader}
 }
 
 func (m Manager) Start(
@@ -34,7 +36,7 @@ func (m Manager) Start(
 				vm:      goja.New(),
 				ops:     make(chan func()),
 			}
-			rt.SetData()
+			rt.SetData(m.ctx)
 			log.Println("Running extension", name)
 			m.Run(e, rt)
 		}(name, e)

@@ -7,9 +7,9 @@ import (
 	"log"
 	"time"
 
+	"codeberg.org/tslocum/cview"
 	"github.com/urandom/kd/k8s"
 	"github.com/urandom/kd/ui"
-	"gitlab.com/tslocum/cview"
 )
 
 type Log struct {
