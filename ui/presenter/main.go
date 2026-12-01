@@ -6,7 +6,7 @@ import (
 	"log"
 	"sync/atomic"
 
-	"codeberg.org/tslocum/cview"
+	"github.com/rivo/tview"
 	"github.com/urandom/kd/ext"
 	"github.com/urandom/kd/k8s"
 	"github.com/urandom/kd/ui"
@@ -27,14 +27,14 @@ type Modal struct {
 	ui *ui.UI
 
 	isModalVisible int32
-	focused        cview.Primitive
+	focused        tview.Primitive
 }
 
 func newModal(ui *ui.UI) *Modal {
 	return &Modal{ui: ui}
 }
 
-func (p *Modal) display(prim cview.Primitive) {
+func (p *Modal) display(prim tview.Primitive) {
 	if atomic.CompareAndSwapInt32(&p.isModalVisible, 0, 1) {
 		p.ui.App.QueueUpdateDraw(func() {
 			p.focused = p.ui.App.GetFocus()
@@ -89,7 +89,7 @@ func (p Error) DisplayError(err error) bool {
 		buttons = append(buttons, buttonRetry)
 	}
 
-	errorModal := cview.NewModal()
+	errorModal := tview.NewModal()
 	errorModal.SetTitle("Error")
 	errorModal.SetText(fmt.Sprintf("Error: %s", err))
 	errorModal.AddButtons(buttons)
@@ -120,7 +120,7 @@ func NewConfirm(ui *ui.UI) Confirm {
 func (p Confirm) DisplayConfirm(title, message string) <-chan bool {
 	buttons := []string{buttonClose, buttonConfirm}
 
-	modal := cview.NewModal()
+	modal := tview.NewModal()
 	modal.SetTitle(title)
 	ch := make(chan bool)
 	modal.SetText(message)
@@ -147,20 +147,19 @@ func (p Picker) PickFrom(title string, items []string) <-chan string {
 
 	picker := ui.NewModalList()
 	list := picker.List()
-	list.SetBackgroundColor(cview.Styles.ContrastBackgroundColor)
+	list.SetBackgroundColor(tview.Styles.ContrastBackgroundColor)
 	list.SetBorder(true)
 
-	picker.List().SetSelectedFunc(
-		func(idx int, item *cview.ListItem) {
-			choice <- item.GetMainText()
+	list.ShowSecondaryText(false)
+	list.SetSelectedFunc(
+		func(idx int, mainText, secondaryText string, shortcut rune) {
+			choice <- mainText
 			close(choice)
 			go p.Close()
 		})
 
 	for i := range items {
-		item := cview.NewListItem(items[i])
-		item.SetShortcut(rune(97 + i))
-		list.AddItem(item)
+		list.AddItem(items[i], "", rune(97+i), nil)
 	}
 
 	list.SetTitle(title)
@@ -177,11 +176,16 @@ func NewForm(ui *ui.UI) Form {
 	return Form{Modal: newModal(ui)}
 }
 
-func (p Form) DisplayForm(populate func(*cview.Form)) {
-	modal := cview.NewModal()
-	populate(modal.GetForm())
+func (p Form) DisplayForm(populate func(*tview.Form)) {
+	form := tview.NewForm()
+	form.SetBorder(true)
+	form.SetButtonsAlign(tview.AlignCenter)
+	populate(form)
 
-	p.display(modal)
+	// Border and padding take 4 rows, each item and the gap after it 2 more,
+	// and the button row 1.
+	height := 4 + 2*form.GetFormItemCount() + 1
+	p.display(ui.NewModalSize(form, 50, height))
 }
 
 type Main struct {

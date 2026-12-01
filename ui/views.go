@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"codeberg.org/tslocum/cview"
-	"github.com/gdamore/tcell/v3"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/urandom/kd/ui/event"
 )
 
@@ -17,22 +17,30 @@ type item struct {
 }
 
 type ActionBar struct {
-	*cview.TextView
+	*tview.TextView
 
 	input *event.Input
 	items []item
 }
 
 func NewActionBar(input *event.Input) *ActionBar {
-	textView := cview.NewTextView()
+	textView := tview.NewTextView()
 	textView.SetWrap(false)
 	textView.SetRegions(true)
 	textView.SetDynamicColors(true)
 
 	a := &ActionBar{textView, input, nil}
 
-	a.SetMouseCapture(func(action cview.MouseAction, e *tcell.EventMouse) (cview.MouseAction, *tcell.EventMouse) {
-		if action&cview.MouseLeftDown == 0 || e.Buttons()&tcell.Button1 == 0 || !a.InRect(e.Position()) {
+	a.SetMouseCapture(func(action tview.MouseAction, e *tcell.EventMouse) (tview.MouseAction, *tcell.EventMouse) {
+		if !a.InRect(e.Position()) {
+			return action, e
+		}
+		switch action {
+		case tview.MouseLeftDown, tview.MouseLeftUp, tview.MouseLeftDoubleClick:
+			// Swallow these so the text view doesn't steal keyboard focus.
+			return action, nil
+		case tview.MouseLeftClick:
+		default:
 			return action, e
 		}
 		x, _, _, _ := a.GetInnerRect()
@@ -79,21 +87,21 @@ func generateId(number int) string {
 }
 
 type statusState struct {
-	app      *cview.Application
+	app      *App
 	spinning bool
 	idx      int
 	timer    *time.Timer
 }
 
 type StatusBar struct {
-	*cview.TextView
+	*tview.TextView
 	stopC chan struct{}
 	ops   chan func(*statusState)
 }
 
-func NewStatusBar(app *cview.Application) StatusBar {
-	textView := cview.NewTextView()
-	textView.SetTextColor(cview.Styles.SecondaryTextColor)
+func NewStatusBar(app *App) StatusBar {
+	textView := tview.NewTextView()
+	textView.SetTextColor(tview.Styles.SecondaryTextColor)
 	textView.SetWrap(false)
 	textView.SetBorderPadding(0, 0, 1, 1)
 
@@ -191,7 +199,7 @@ func (s StatusBar) ShowTextFor(text string, d time.Duration) {
 	})
 }
 
-func (s StatusBar) loop(app *cview.Application) {
+func (s StatusBar) loop(app *App) {
 	state := statusState{
 		app: app,
 	}
@@ -205,13 +213,22 @@ func (s StatusBar) loop(app *cview.Application) {
 }
 
 type Modal struct {
-	*cview.Grid
+	*tview.Grid
 }
 
-func NewModal(p cview.Primitive) Modal {
-	grid := cview.NewGrid()
+func NewModal(p tview.Primitive) Modal {
+	grid := tview.NewGrid()
 	grid.SetRows(0, 0, 0)
 	grid.SetColumns(0, 0, 0)
+	grid.AddItem(p, 1, 1, 1, 1, 0, 0, true)
+	return Modal{grid}
+}
+
+// NewModalSize centers p in a box of the given width and height.
+func NewModalSize(p tview.Primitive, width, height int) Modal {
+	grid := tview.NewGrid()
+	grid.SetRows(0, height, 0)
+	grid.SetColumns(0, width, 0)
 	grid.AddItem(p, 1, 1, 1, 1, 0, 0, true)
 	return Modal{grid}
 }
@@ -219,14 +236,14 @@ func NewModal(p cview.Primitive) Modal {
 type ModalList struct {
 	Modal
 
-	list *cview.List
+	list *tview.List
 }
 
 func NewModalList() ModalList {
-	list := cview.NewList()
+	list := tview.NewList()
 	return ModalList{NewModal(list), list}
 }
 
-func (m ModalList) List() *cview.List {
+func (m ModalList) List() *tview.List {
 	return m.list
 }

@@ -1,19 +1,19 @@
 package ui
 
 import (
-	"codeberg.org/tslocum/cview"
+	"github.com/rivo/tview"
 	"github.com/urandom/kd/ui/event"
 )
 
 type UI struct {
-	App               *cview.Application
-	Pages             *cview.Pages
-	NamespaceDropDown *cview.DropDown
+	App               *App
+	Pages             *tview.Pages
+	NamespaceDropDown *tview.DropDown
 	Picker            ModalList
-	PodsTree          *cview.TreeView
-	PodsDetails       *cview.Flex
-	PodData           *cview.TextView
-	PodEvents         *cview.Table
+	PodsTree          *tview.TreeView
+	PodsDetails       *tview.Flex
+	PodData           *tview.TextView
+	PodEvents         *tview.Table
 	StatusBar         StatusBar
 	ActionBar         *ActionBar
 
@@ -21,8 +21,8 @@ type UI struct {
 }
 
 func New() *UI {
-	app := cview.NewApplication()
-	pages := cview.NewPages()
+	app := NewApp()
+	pages := tview.NewPages()
 
 	ui := UI{App: app, Pages: pages, InputEvents: event.NewInput()}
 
