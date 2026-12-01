@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode"
 
-	"codeberg.org/tslocum/cview"
+	"github.com/rivo/tview"
 	"github.com/urandom/kd/k8s"
 	"github.com/urandom/kd/ui"
 	av1 "k8s.io/api/apps/v1"
@@ -39,7 +39,7 @@ func NewEditor(ui *ui.UI, client *k8s.Client) *Editor {
 	}
 }
 
-func (p *Editor) edit(object k8s.ObjectMetaGetter) (cview.Primitive, error) {
+func (p *Editor) edit(object k8s.ObjectMetaGetter) (tview.Primitive, error) {
 	if c, ok := object.(k8s.Controller); ok {
 		object = c.Controller()
 	}
@@ -150,7 +150,7 @@ func (p *Editor) scaleDeployment(c k8s.Controller) (err error) {
 	newReplicas := replicas
 	done := make(chan struct{})
 
-	p.form.DisplayForm(func(form *cview.Form) {
+	p.form.DisplayForm(func(form *tview.Form) {
 		form.SetTitle("Scale deployment")
 
 		form.AddInputField("Replicas", strconv.Itoa(replicas), 20, func(text string, lastChar rune) bool {
