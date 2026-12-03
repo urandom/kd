@@ -310,6 +310,9 @@ func (p *Pods) populatePods(ns string) error {
 
 func (p *Pods) setDetailsView(object tview.Primitive) {
 	p.ui.App.QueueUpdateDraw(func() {
+		if p.ui.Search.IsTarget(p.ui.PodData) || p.ui.Search.IsTarget(p.ui.PodEvents) {
+			p.ui.Search.Close()
+		}
 		p.ui.PodsDetails.RemoveItem(p.ui.PodData)
 		p.ui.PodsDetails.RemoveItem(p.ui.PodEvents)
 		p.ui.PodsDetails.AddItem(object, 0, 1, false)
@@ -334,7 +337,8 @@ func (p *Pods) initKeybindings() {
 			return event
 		}
 		switch p.ui.App.GetFocus().(type) {
-		case *tview.Button, *tview.InputField:
+		// Input fields delegate focus to an inner text area.
+		case *tview.Button, *tview.InputField, *tview.TextArea:
 			return event
 		}
 		switch event.Key() {
@@ -360,6 +364,15 @@ func (p *Pods) initKeybindings() {
 			p.ui.App.SetFocus(p.ui.NamespaceDropDown)
 			p.ui.App.QueueEvent(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone))
 			return nil
+		case tcell.KeyCtrlS:
+			switch focused := p.ui.App.GetFocus(); focused {
+			case p.ui.PodsTree:
+				p.ui.Search.Open(focused, p.ui.PodsTreePane)
+				return nil
+			case p.ui.PodData, p.ui.PodEvents:
+				p.ui.Search.Open(focused, p.ui.PodsDetails)
+				return nil
+			}
 		case tcell.KeyCtrlF:
 			if p.state.activeComponent == podsDetails {
 				p.state.fullscreen = !p.state.fullscreen

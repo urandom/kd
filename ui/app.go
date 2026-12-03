@@ -11,11 +11,13 @@ type UI struct {
 	NamespaceDropDown *tview.DropDown
 	Picker            ModalList
 	PodsTree          *tview.TreeView
+	PodsTreePane      *tview.Flex
 	PodsDetails       *tview.Flex
 	PodData           *tview.TextView
 	PodEvents         *tview.Table
 	StatusBar         StatusBar
 	ActionBar         *ActionBar
+	Search            *Search
 
 	InputEvents *event.Input
 }

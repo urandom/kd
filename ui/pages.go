@@ -19,7 +19,14 @@ func (ui *UI) setupPages() {
 	ui.PodsTree.SetBorder(true)
 	ui.PodsTree.SetTitle("Pods")
 
+	// The panes are row flexes so that the search input can be shown at the
+	// bottom of either.
+	ui.PodsTreePane = tview.NewFlex()
+	ui.PodsTreePane.SetDirection(tview.FlexRow)
+	ui.PodsTreePane.AddItem(ui.PodsTree, 0, 1, false)
+
 	ui.PodsDetails = tview.NewFlex()
+	ui.PodsDetails.SetDirection(tview.FlexRow)
 	ui.PodData = tview.NewTextView()
 	ui.PodData.SetWrap(false)
 	ui.PodData.SetDynamicColors(true)
@@ -35,9 +42,10 @@ func (ui *UI) setupPages() {
 
 	ui.StatusBar = NewStatusBar(ui.App)
 	ui.ActionBar = NewActionBar(ui.InputEvents)
+	ui.Search = NewSearch(ui.App)
 
 	contentFlex := tview.NewFlex()
-	contentFlex.AddItem(ui.PodsTree, 0, 1, false)
+	contentFlex.AddItem(ui.PodsTreePane, 0, 1, false)
 	contentFlex.AddItem(ui.PodsDetails, 0, 1, false)
 
 	flex := tview.NewFlex()
