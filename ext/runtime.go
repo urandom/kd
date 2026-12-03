@@ -232,7 +232,16 @@ func (rt *runtime) SetData(ctx context.Context) {
 	rt.vm.Set("kd", rt)
 	rt.vm.Set("log", log.Println)
 	rt.vm.Set("logf", log.Printf)
-	rt.vm.Set("sprintf", fmt.Sprintf)
+	rt.vm.Set("sprintf", func(format string, args ...interface{}) string {
+		// Go objects often expose optional fields as pointers, which fmt
+		// would print as addresses
+		for i, arg := range args {
+			if v := reflect.ValueOf(arg); v.Kind() == reflect.Ptr && !v.IsNil() && v.Elem().Kind() != reflect.Struct {
+				args[i] = v.Elem().Interface()
+			}
+		}
+		return fmt.Sprintf(format, args...)
+	})
 	rt.vm.Set("derefString", func(s *string) string {
 		if s == nil {
 			return ""
